@@ -1,0 +1,31 @@
+import { useEffect } from 'react'
+import { Button } from './ui.jsx'
+
+export function Modal({ title, onClose, children, wide }) {
+  useEffect(() => {
+    const onKey = (e) => e.key === 'Escape' && onClose()
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [onClose])
+  return (
+    <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
+        <div className="card-head"><h2 className="card-title">{title}</h2>
+          <button className="link" onClick={onClose} aria-label="Close">✕</button></div>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+export function ConfirmDialog({ title, text, confirmLabel = 'Delete', onConfirm, onClose, busy }) {
+  return (
+    <Modal title={title} onClose={onClose}>
+      <p className="muted" style={{ marginBottom: 18 }}>{text}</p>
+      <div className="row" style={{ justifyContent: 'flex-end' }}>
+        <Button variant="ghost" onClick={onClose}>Cancel</Button>
+        <Button variant="primary" onClick={onConfirm} disabled={busy}>{busy ? 'Please wait…' : confirmLabel}</Button>
+      </div>
+    </Modal>
+  )
+}

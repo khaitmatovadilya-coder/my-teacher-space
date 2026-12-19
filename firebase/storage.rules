@@ -1,0 +1,22 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Роль и школа пользователя берутся из Firestore (users/{uid}), а не из интерфейса
+    function me() { return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data; }
+    function inSchool(schoolId) { return request.auth != null && me().schoolId == schoolId; }
+    function isTeacherOf(schoolId) { return inSchool(schoolId) && me().role == 'teacher'; }
+    function allowedType() {
+      return request.resource.contentType.matches('application/pdf|image/jpeg|image/png|text/html|application/vnd\\.openxmlformats-officedocument\\..*');
+    }
+
+    // Файлы библиотеки: читает школа, загружает и удаляет только учитель этой школы
+    match /schools/{schoolId}/resources/{allPaths=**} {
+      allow read: if inSchool(schoolId);
+      allow create, update: if isTeacherOf(schoolId) && request.resource.size < 25 * 1024 * 1024 && allowedType();
+      allow delete: if isTeacherOf(schoolId);
+    }
+
+    // Всё остальное закрыто
+    match /{allPaths=**} { allow read, write: if false; }
+  }
+}

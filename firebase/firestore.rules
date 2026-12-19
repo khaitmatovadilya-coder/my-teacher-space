@@ -1,0 +1,217 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function hasProfile() { return exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
+    function me() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function inSchool(schoolId) { return signedIn() && hasProfile() && me().schoolId == schoolId; }
+    function isTeacher(schoolId) { return inSchool(schoolId) && me().role == 'teacher'; }
+
+    // Профили пользователей
+    match /users/{uid} {
+      // свой профиль или профили своей школы (только учитель)
+      allow read: if signedIn() && (request.auth.uid == uid
+        || (hasProfile() && me().role == 'teacher' && me().schoolId == resource.data.schoolId));
+      // самостоятельно можно создать только профиль учителя вместе со своей школой
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.role == 'teacher'
+        && request.resource.data.uid == uid
+        && request.resource.data.keys().hasOnly(['uid','email','displayName','role','schoolId','createdAt','updatedAt'])
+        && getAfter(/databases/$(database)/documents/schools/$(request.resource.data.schoolId)).data.ownerId == uid;
+      // роль и школу менять нельзя
+      allow update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.schoolId == resource.data.schoolId
+        && request.resource.data.uid == resource.data.uid;
+      allow delete: if false;
+    }
+
+    // Школы (изоляция данных: schoolId)
+    match /schools/{schoolId} {
+      allow read: if inSchool(schoolId);
+      allow create: if signedIn() && request.resource.data.ownerId == request.auth.uid && !hasProfile();
+      allow update: if isTeacher(schoolId) && request.resource.data.ownerId == resource.data.ownerId;
+      allow delete: if false;
+    }
+
+    // Группы: только учитель своей школы
+    match /groups/{groupId} {
+      allow read: if isTeacher(resource.data.schoolId);
+      allow create: if isTeacher(request.resource.data.schoolId)
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 120;
+      allow update: if isTeacher(resource.data.schoolId)
+        && request.resource.data.schoolId == resource.data.schoolId
+        && request.resource.data.name is string && request.resource.data.name.size() > 0;
+      allow delete: if isTeacher(resource.data.schoolId);
+    }
+
+    // Ученики: только учитель своей школы (данные несовершеннолетних)
+    match /students/{studentId} {
+      allow read: if isTeacher(resource.data.schoolId);
+      allow create: if isTeacher(request.resource.data.schoolId)
+        && request.resource.data.firstName is string && request.resource.data.firstName.size() > 0
+        && request.resource.data.lastName is string && request.resource.data.lastName.size() > 0;
+      allow update: if isTeacher(resource.data.schoolId)
+        && request.resource.data.schoolId == resource.data.schoolId;
+      allow delete: if isTeacher(resource.data.schoolId);
+    }
+
+    // Домашние задания
+    match /homework/{hwId} {
+      allow read: if isTeacher(resource.data.schoolId);
+      allow create: if isTeacher(request.resource.data.schoolId)
+        && request.resource.data.topic is string && request.resource.data.topic.size() > 0
+        && request.resource.data.groupId is string;
+      allow update: if isTeacher(resource.data.schoolId) && request.resource.data.schoolId == resource.data.schoolId;
+      allow delete: if isTeacher(resource.data.schoolId);
+    }
+
+    // Отметки о выполнении (один документ = задание + ученик)
+    match /homeworkStatus/{statusId} {
+      allow read: if isTeacher(resource.data.schoolId);
+      allow create: if isTeacher(request.resource.data.schoolId)
+        && request.resource.data.status in ['completed', 'partial', 'not_completed', 'not_checked'];
+      allow update: if isTeacher(resource.data.schoolId) && request.resource.data.schoolId == resource.data.schoolId
+        && request.resource.data.status in ['completed', 'partial', 'not_completed', 'not_checked'];
+      allow delete: if isTeacher(resource.data.schoolId);
+    }
+
+    // Тесты
+    match /tests/{testId} {
+      allow read: if isTeacher(resource.data.schoolId);
+      allow create: if isTeacher(request.resource.data.schoolId)
+        && request.resource.data.title is string && request.resource.data.title.size() > 0
+        && request.resource.data.questions is list && request.resource.data.questions.size() > 0;
+      allow update: if isTeacher(resource.data.schoolId) && request.resource.data.schoolId == resource.data.schoolId;
+      allow delete: if isTeacher(resource.data.schoolId);
+    }
+
+    // Попытки прохождения. Учитель: полный доступ в своей школе. Ученик (анонимный вход по коду сессии):
+    // создаёт и обновляет только свою попытку, id попытки = КОД_uid, менять личность и школу нельзя.
+    function studentCreatesAttempt(aid) {
+      let d = request.resource.data;
+      let sess = get(/databases/$(database)/documents/testSessions/$(d.sessionId)).data;
+      return signedIn() && d.uid == request.auth.uid && d.status == 'in_progress'
+        && aid == d.sessionId + '_' + request.auth.uid
+        && sess.status == 'open' && d.schoolId == sess.schoolId && d.testId == sess.testId && d.groupId == sess.groupId
+        && get(/databases/$(database)/documents/sessionClaims/$(d.sessionId + '_' + d.studentId)).data.uid == request.auth.uid;
+    }
+    match /testAttempts/{attemptId} {
+      allow read: if signedIn() && (resource == null || isTeacher(resource.data.schoolId) || resource.data.get('uid', '') == request.auth.uid);
+      allow create: if isTeacher(request.resource.data.schoolId) || studentCreatesAttempt(attemptId);
+      allow update: if (isTeacher(resource.data.schoolId)
+          && request.resource.data.schoolId == resource.data.schoolId
+          && request.resource.data.testId == resource.data.testId
+          && request.resource.data.studentId == resource.data.studentId)
+        || (signedIn() && resource.data.get('uid', '') == request.auth.uid && resource.data.status == 'in_progress'
+          && request.resource.data.status in ['in_progress', 'submitted']
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['answers', 'status', 'leaveCount', 'currentIndex', 'answeredCount', 'lastSeenMs', 'submittedAtMs', 'updatedAt']));
+      allow delete: if isTeacher(resource.data.schoolId);
+    }
+
+    // Сессии тестов: найти сессию можно только зная её секретный код (get), перечислить может только учитель
+    match /testSessions/{code} {
+      allow get: if signedIn();
+      allow list: if isTeacher(resource.data.schoolId);
+      allow create: if isTeacher(request.resource.data.schoolId);
+      allow update: if isTeacher(resource.data.schoolId) && request.resource.data.schoolId == resource.data.schoolId;
+      allow delete: if isTeacher(resource.data.schoolId);
+    }
+    // Вопросы без ответов
+    match /testPublic/{code} {
+      allow get: if signedIn();
+      allow create: if isTeacher(request.resource.data.schoolId);
+      allow update: if isTeacher(resource.data.schoolId) && request.resource.data.schoolId == resource.data.schoolId;
+      allow delete: if isTeacher(resource.data.schoolId);
+    }
+    // Ключ ответов: ученик читает только после того, как его попытка отправлена
+    match /testKeys/{code} {
+      allow get: if isTeacher(resource.data.schoolId)
+        || (signedIn()
+          && exists(/databases/$(database)/documents/testAttempts/$(code + '_' + request.auth.uid))
+          && get(/databases/$(database)/documents/testAttempts/$(code + '_' + request.auth.uid)).data.status == 'submitted');
+      allow create: if isTeacher(request.resource.data.schoolId);
+      allow update: if isTeacher(resource.data.schoolId) && request.resource.data.schoolId == resource.data.schoolId;
+      allow delete: if isTeacher(resource.data.schoolId);
+    }
+    // "Занятое имя": одно имя из списка группы занимает одно устройство
+    match /sessionClaims/{claimId} {
+      allow get: if signedIn() && (resource.data.uid == request.auth.uid || isTeacher(resource.data.schoolId));
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+        && claimId == request.resource.data.sessionId + '_' + request.resource.data.studentId
+        && get(/databases/$(database)/documents/testSessions/$(request.resource.data.sessionId)).data.status == 'open'
+        && request.resource.data.studentId in get(/databases/$(database)/documents/testSessions/$(request.resource.data.sessionId)).data.rosterIds
+        && request.resource.data.schoolId == get(/databases/$(database)/documents/testSessions/$(request.resource.data.sessionId)).data.schoolId;
+      allow update: if false;
+      allow delete: if isTeacher(resource.data.schoolId);
+    }
+
+    // Результаты: создаются один раз, удалять нельзя, менять можно только поля ручной проверки
+    match /testResults/{resultId} {
+      allow read: if isTeacher(resource.data.schoolId);
+      allow create: if isTeacher(request.resource.data.schoolId);
+      allow update: if isTeacher(resource.data.schoolId)
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['perQuestion', 'score', 'maxScore', 'percent', 'passed', 'pendingReview', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Игры и активности: читает школа, меняет только учитель
+    match /games/{gameId} {
+      allow read: if inSchool(resource.data.schoolId);
+      allow create: if isTeacher(request.resource.data.schoolId)
+        && request.resource.data.name is string && request.resource.data.name.size() > 0;
+      allow update: if isTeacher(resource.data.schoolId) && request.resource.data.schoolId == resource.data.schoolId;
+      allow delete: if isTeacher(resource.data.schoolId);
+    }
+
+    // Отчёты для родителей (в первой версии доступны только учителю)
+    match /reports/{reportId} {
+      allow read: if isTeacher(resource.data.schoolId);
+      allow create: if isTeacher(request.resource.data.schoolId)
+        && request.resource.data.studentId is string && request.resource.data.month is string;
+      allow update: if isTeacher(resource.data.schoolId) && request.resource.data.schoolId == resource.data.schoolId;
+      allow delete: if isTeacher(resource.data.schoolId);
+    }
+
+    // Уроки (календарь)
+    match /lessons/{lessonId} {
+      allow read: if isTeacher(resource.data.schoolId);
+      allow create: if isTeacher(request.resource.data.schoolId)
+        && request.resource.data.groupId is string && request.resource.data.date is string;
+      allow update: if isTeacher(resource.data.schoolId) && request.resource.data.schoolId == resource.data.schoolId;
+      allow delete: if isTeacher(resource.data.schoolId);
+    }
+
+    // Посещаемость: один документ = урок + ученик
+    match /attendance/{attendanceId} {
+      allow read: if isTeacher(resource.data.schoolId);
+      allow create: if isTeacher(request.resource.data.schoolId)
+        && request.resource.data.status in ['present', 'late', 'absent'];
+      allow update: if isTeacher(resource.data.schoolId) && request.resource.data.schoolId == resource.data.schoolId
+        && request.resource.data.status in ['present', 'late', 'absent'];
+      allow delete: if isTeacher(resource.data.schoolId);
+    }
+
+    // Библиотека материалов: метаданные файлов и ссылок (сами файлы лежат в Firebase Storage)
+    match /resources/{resourceId} {
+      allow read: if inSchool(resource.data.schoolId);
+      allow create: if isTeacher(request.resource.data.schoolId)
+        && request.resource.data.name is string && request.resource.data.name.size() > 0;
+      allow update: if isTeacher(resource.data.schoolId) && request.resource.data.schoolId == resource.data.schoolId;
+      allow delete: if isTeacher(resource.data.schoolId);
+    }
+    match /folders/{folderId} {
+      allow read: if inSchool(resource.data.schoolId);
+      allow create: if isTeacher(request.resource.data.schoolId)
+        && request.resource.data.name is string && request.resource.data.name.size() > 0;
+      allow update: if isTeacher(resource.data.schoolId) && request.resource.data.schoolId == resource.data.schoolId;
+      allow delete: if isTeacher(resource.data.schoolId);
+    }
+
+    // Всё остальное закрыто, пока для коллекции не написаны правила
+    match /{document=**} { allow read, write: if false; }
+  }
+}

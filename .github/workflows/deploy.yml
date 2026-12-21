@@ -13,18 +13,31 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: my-teacher-space
     steps:
       - uses: actions/checkout@v4
+      - name: Find project folder
+        id: find
+        run: |
+          f=$(find . -name package.json -not -path '*/node_modules/*' | head -n 1)
+          if [ -z "$f" ]; then
+            echo "package.json was NOT found. Files in the repository:"
+            find . -maxdepth 3 -not -path './.git/*' | head -n 100
+            exit 1
+          fi
+          d=$(dirname "$f")
+          echo "Project folder: $d"
+          ls -la "$d"
+          echo "dir=$d" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: npm
-          cache-dependency-path: my-teacher-space/package-lock.json
-      - run: npm ci
-      - run: npm run build
+      - name: Install
+        working-directory: ${{ steps.find.outputs.dir }}
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+      - name: Build
+        working-directory: ${{ steps.find.outputs.dir }}
+        run: npm run build
         env:
           VITE_BASE_PATH: /${{ github.event.repository.name }}/
           VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
@@ -35,7 +48,7 @@ jobs:
           VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: my-teacher-space/dist
+          path: ${{ steps.find.outputs.dir }}/dist
   deploy:
     needs: build
     runs-on: ubuntu-latest

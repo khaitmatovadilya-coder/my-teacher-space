@@ -1,14 +1,14 @@
 // Лёгкие SVG-графики без внешних библиотек.
 export function LineChart({ data, labels, height = 190 }) {
   const w = 560, h = height, pad = { l: 34, r: 12, t: 12, b: 26 }
-  const min = 50, max = 100
+  const min = 0, max = 100
   const x = (i) => pad.l + (i * (w - pad.l - pad.r)) / (data.length - 1)
   const y = (v) => pad.t + ((max - v) / (max - min)) * (h - pad.t - pad.b)
   const pts = data.map((v, i) => `${x(i)},${y(v)}`)
   const area = `M${x(0)},${h - pad.b} L${pts.join(' L')} L${x(data.length - 1)},${h - pad.b} Z`
   return (
     <svg viewBox={`0 0 ${w} ${h}`} width="100%" role="img" aria-label="Average score trend">
-      {[50, 65, 80, 95].map((t) => (
+      {[0, 25, 50, 75, 100].map((t) => (
         <g key={t}>
           <line x1={pad.l} x2={w - pad.r} y1={y(t)} y2={y(t)} stroke="#ECE8E2" strokeDasharray="4 4" />
           <text x={pad.l - 8} y={y(t) + 4} textAnchor="end" fontSize="11" fill="#87908D">{t}</text>

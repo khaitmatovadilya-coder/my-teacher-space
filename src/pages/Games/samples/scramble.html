@@ -1,0 +1,26 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Scrambled Words</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#E8EAF5;color:#30383D;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:20px;text-align:center}
+h1{margin:4px 0;font-size:clamp(22px,3.2vw,38px)}#score{font-size:clamp(16px,2vw,24px);margin-bottom:10px}
+#hint{font-size:clamp(18px,2.4vw,28px);margin:10px 0}#tiles{font-size:clamp(34px,7vw,80px);font-weight:800;letter-spacing:.2em;margin:14px 0;text-transform:uppercase}
+input{font-size:clamp(20px,3vw,34px);padding:10px 16px;border-radius:14px;border:2px solid #cfd3ea;width:min(90vw,420px);text-align:center}
+button{margin:6px;border:0;border-radius:999px;padding:12px 26px;font-size:18px;font-weight:700;cursor:pointer;background:#30383D;color:#fff}button.g{background:#fff;color:#30383D}
+#msg{min-height:34px;font-size:clamp(18px,2.4vw,28px);font-weight:700;margin-top:8px}
+</style></head><body>
+<h1>Scrambled Words</h1><div id="score">Score: <b id="s">0</b> / <span id="t"></span></div>
+<div id="hint"></div><div id="tiles"></div>
+<input id="in" autocomplete="off" autocapitalize="off" spellcheck="false"><div><button id="ok">Check</button><button id="skip" class="g">Show answer</button></div><div id="msg"></div>
+<script>
+// ===== EDIT HERE: word and a hint for each line =====
+var WORDS=[['airport','Where planes take off and land'],['passport','You show it at the border'],['suitcase','You pack your clothes in it'],['ticket','You buy it before a journey'],['tourist','A person who visits a place on holiday'],['luggage','All your bags on a trip']];
+// ====================================================
+var i=-1,score=0,order=[];function sh(a){for(var k=a.length-1;k>0;k--){var j=Math.floor(Math.random()*(k+1));var t=a[k];a[k]=a[j];a[j]=t}return a}
+function scr(w){var a=w.split(''),r;do{r=sh(a.slice()).join('')}while(r===w&&w.length>1);return r}
+var msg=document.getElementById('msg'),inp=document.getElementById('in');document.getElementById('t').textContent=WORDS.length;
+function next(){i++;msg.textContent='';inp.value='';if(i>=WORDS.length){document.getElementById('hint').textContent='';document.getElementById('tiles').textContent='🎉';msg.textContent='Finished! Score: '+score+' / '+WORDS.length;inp.style.display='none';return}
+ document.getElementById('hint').textContent='Hint: '+WORDS[i][1];document.getElementById('tiles').textContent=scr(WORDS[i][0]);inp.focus()}
+function check(){if(i>=WORDS.length)return;if(inp.value.trim().toLowerCase()===WORDS[i][0]){score++;document.getElementById('s').textContent=score;msg.textContent='Correct! ✅';setTimeout(next,900)}else{msg.textContent='Try again ❌'}}
+document.getElementById('ok').onclick=check;inp.onkeydown=function(e){if(e.key==='Enter')check()};
+document.getElementById('skip').onclick=function(){if(i<WORDS.length){msg.textContent='Answer: '+WORDS[i][0];setTimeout(next,1500)}};
+next();
+</script></body></html>

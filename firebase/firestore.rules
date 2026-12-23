@@ -211,6 +211,17 @@ service cloud.firestore {
       allow delete: if isTeacher(resource.data.schoolId);
     }
 
+    // Доллары за урок: один документ = урок + ученик (база + бонусы)
+    match /rewards/{rewardId} {
+      allow read: if isTeacher(resource.data.schoolId);
+      allow create: if isTeacher(request.resource.data.schoolId)
+        && request.resource.data.base is number && request.resource.data.bonus is number
+        && request.resource.data.total is number && request.resource.data.total >= 0 && request.resource.data.total <= 1000;
+      allow update: if isTeacher(resource.data.schoolId) && request.resource.data.schoolId == resource.data.schoolId
+        && request.resource.data.total is number && request.resource.data.total >= 0 && request.resource.data.total <= 1000;
+      allow delete: if isTeacher(resource.data.schoolId);
+    }
+
     // Всё остальное закрыто, пока для коллекции не написаны правила
     match /{document=**} { allow read, write: if false; }
   }

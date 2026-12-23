@@ -1,0 +1,22 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Quick Quiz</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#E8EFE7;color:#30383D;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:20px}
+h1{margin:4px 0;font-size:clamp(22px,3.2vw,38px)}#top{display:flex;gap:30px;font-size:clamp(16px,2vw,24px);margin:6px 0 16px}
+#q{font-size:clamp(24px,4vw,48px);font-weight:800;text-align:center;margin:14px 0 22px;max-width:960px}
+#opts{display:grid;grid-template-columns:1fr 1fr;gap:14px;width:min(94vw,900px)}
+.o{border:0;border-radius:18px;padding:22px 12px;font-size:clamp(18px,3vw,34px);font-weight:700;background:#fff;color:#30383D;cursor:pointer}
+.o.good{background:#9CCB9F}.o.bad{background:#E7A3B0}#end{font-size:clamp(26px,4vw,46px);font-weight:800;text-align:center}
+</style></head><body>
+<h1>Quick Quiz</h1><div id="top"><span>Question <b id="n">1</b> / <b id="t"></b></span><span>Score: <b id="s">0</b></span></div>
+<div id="q"></div><div id="opts"></div>
+<script>
+// ===== EDIT HERE: question, [options], number of the correct option (starting from 0) =====
+var Q=[['She ___ to school yesterday.',['go','went','goes','gone'],1],['We ___ a film last night.',['watch','watches','watched','watching'],2],['I ___ my homework at the weekend.',['did','do','done','doing'],0],['They ___ pizza for dinner.',['eated','ate','eaten','eat'],1],['He ___ his keys yesterday.',['lose','losed','lost','loses'],2]];
+// ========================================================================================
+var i=0,score=0,locked=false;document.getElementById('t').textContent=Q.length;
+function show(){locked=false;var q=Q[i];document.getElementById('n').textContent=i+1;document.getElementById('q').textContent=q[0];var o=document.getElementById('opts');o.innerHTML='';
+ q[1].forEach(function(t,k){var b=document.createElement('button');b.className='o';b.textContent=t;b.onclick=function(){ans(b,k)};o.appendChild(b)})}
+function ans(b,k){if(locked)return;locked=true;var good=k===Q[i][2];if(good){score++;b.classList.add('good')}else{b.classList.add('bad');document.getElementById('opts').children[Q[i][2]].classList.add('good')}
+ document.getElementById('s').textContent=score;setTimeout(function(){i++;if(i>=Q.length){document.getElementById('q').innerHTML='<span id="end">Finished! 🎉<br>Score: '+score+' / '+Q.length+'</span>';document.getElementById('opts').innerHTML=''}else show()},1100)}
+show();
+</script></body></html>

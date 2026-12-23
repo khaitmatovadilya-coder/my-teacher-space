@@ -1,0 +1,30 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Memory Match</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#F5EDE3;color:#30383D;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:16px}
+h1{margin:4px 0;font-size:clamp(22px,3.2vw,38px)}#bar{display:flex;gap:28px;font-size:clamp(16px,2vw,26px);margin:8px 0 14px}
+#grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;width:min(94vw,920px)}
+.card{aspect-ratio:3/2;border:0;border-radius:16px;font-size:clamp(18px,3vw,34px);font-weight:700;cursor:pointer;background:#8F96D4;color:transparent}
+.card.open{background:#fff;color:#30383D}.card.done{background:#B9D4BC;color:#30383D}
+#again{margin-top:16px;border:0;border-radius:999px;padding:12px 26px;font-size:18px;font-weight:700;background:#30383D;color:#fff;cursor:pointer}
+#win{display:none;font-size:clamp(20px,3vw,34px);font-weight:800;margin-top:12px}
+</style></head><body>
+<h1>Memory Match</h1>
+<div id="bar"><span>Moves: <b id="m">0</b></span><span>Pairs: <b id="p">0</b> / <b id="t"></b></span></div>
+<div id="grid"></div><div id="win">Well done! 🎉</div><button id="again">New game</button>
+<script>
+// ===== EDIT HERE: each line is a pair of cards that match =====
+var PAIRS=[['go','went'],['see','saw'],['eat','ate'],['buy','bought'],['take','took'],['write','wrote'],['come','came'],['make','made']];
+// ==============================================================
+var grid=document.getElementById('grid'),first=null,lock=false,moves=0,found=0;
+function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t}return a}
+function start(){grid.innerHTML='';first=null;lock=false;moves=0;found=0;document.getElementById('win').style.display='none';
+ document.getElementById('m').textContent=0;document.getElementById('p').textContent=0;document.getElementById('t').textContent=PAIRS.length;
+ var cards=[];PAIRS.forEach(function(p,i){cards.push({id:i,t:p[0]});cards.push({id:i,t:p[1]})});
+ shuffle(cards).forEach(function(c){var b=document.createElement('button');b.className='card';b.textContent=c.t;b.onclick=function(){pick(b,c)};grid.appendChild(b)})}
+function pick(b,c){if(lock||b.classList.contains('open')||b.classList.contains('done'))return;b.classList.add('open');
+ if(!first){first={b:b,c:c};return}
+ moves++;document.getElementById('m').textContent=moves;
+ if(first.c.id===c.id){first.b.className=b.className='card done';found++;document.getElementById('p').textContent=found;first=null;if(found===PAIRS.length)document.getElementById('win').style.display='block'}
+ else{lock=true;var f=first.b;first=null;setTimeout(function(){f.classList.remove('open');b.classList.remove('open');lock=false},800)}}
+document.getElementById('again').onclick=start;start();
+</script></body></html>

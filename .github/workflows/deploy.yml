@@ -39,12 +39,13 @@ jobs:
         working-directory: ${{ steps.find.outputs.dir }}
         run: npm run build
         env:
-         VITE_FIREBASE_API_KEY=AIzaSyB9qLAZTropM66JfBp5-yDBEKlcZy14LtQ
-VITE_FIREBASE_AUTH_DOMAIN=my-teacher-space.firebaseapp.com
-VITE_FIREBASE_PROJECT_ID=my-teacher-space
-VITE_FIREBASE_STORAGE_BUCKET=my-teacher-space.firebasestorage.app
-VITE_FIREBASE_MESSAGING_SENDER_ID=654869134982
-VITE_FIREBASE_APP_ID=1:654869134982:web:851379a049fced875e9b07
+         VITE_BASE_PATH: /${{ github.event.repository.name }}/
+          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
+          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: ${{ steps.find.outputs.dir }}/dist

@@ -3,7 +3,7 @@ import { Navigate, useNavigate } from 'react-router-dom'
 import Icon from '../../components/Icon.jsx'
 import { useAuth } from '../../contexts/AuthContext.jsx'
 import { explainError } from '../../services/auth/authService.js'
-import { isFirebaseConfigured } from '../../services/firebase/config.js'
+import { isFirebaseConfigured, configError } from '../../services/firebase/config.js'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const TITLES = { login: 'Welcome back', register: 'Create your school space', reset: 'Reset password' }
@@ -74,7 +74,7 @@ export default function AuthPage() {
         <p className="page-sub">
           {mode === 'register' ? 'Teacher account. Students are added by you later.' : mode === 'reset' ? 'We will email you a link to set a new password.' : 'Sign in to continue.'}
         </p>
-        {!isFirebaseConfigured && <div className="alert error">Firebase is not connected. Fill in .env.local and restart the app.</div>}
+        {!isFirebaseConfigured && <div className="alert error">{configError}</div>}
         {message && <div className={`alert ${message.type}`} role="alert">{message.text}</div>}
         {mode === 'register' && [field('displayName', 'Your name', 'text', 'name'), field('schoolName', 'School name')]}
         {field('email', 'Email', 'email', 'email')}

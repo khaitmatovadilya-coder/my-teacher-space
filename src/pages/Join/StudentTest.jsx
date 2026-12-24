@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { onAuthStateChanged, signInAnonymously } from 'firebase/auth'
-import { auth, isFirebaseConfigured } from '../../services/firebase/config.js'
+import { auth, isFirebaseConfigured, configError } from '../../services/firebase/config.js'
 import { Badge, Button, ProgressBar } from '../../components/ui.jsx'
 import { Modal } from '../../components/Modal.jsx'
 import { Question, isAnswered } from '../Tests/QuestionInput.jsx'
@@ -41,7 +41,7 @@ export default function StudentTest() {
 
   // 1. Анонимный вход
   useEffect(() => {
-    if (!isFirebaseConfigured) { setErr('Firebase is not connected.'); return undefined }
+    if (!isFirebaseConfigured) { setErr(configError); return undefined }
     return onAuthStateChanged(auth, (u) => {
       if (u) setUser(u)
       else signInAnonymously(auth).catch((e) => setErr(e.code === 'auth/operation-not-allowed' ? 'Anonymous sign-in is turned off in Firebase (Authentication → Sign-in method → Anonymous).' : e.message))

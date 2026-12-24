@@ -6,11 +6,16 @@ import * as svc from '../services/auth/authService.js'
 const AuthContext = createContext(null)
 export const useAuth = () => useContext(AuthContext)
 
+// Если Firebase не настроен (нет ключей в .env / секретах), сразу показываем экран входа,
+// иначе приложение «зависает» на Loading… и RequireAuth бесконечно перенаправляет на /login.
+const notConfigured = !isFirebaseConfigured || !auth || !db
+
 export function AuthProvider({ children }) {
-  const [state, setState] = useState({ loading: isFirebaseConfigured, user: null, profile: null, school: null, error: '' })
+  const [state, setState] = useState({ loading: !notConfigured, user: null, profile: null, school: null, error: '' })
   const registering = useRef(false)
 
   const load = useCallback(async (user) => {
+    if (notConfigured) return setState({ loading: false, user: null, profile: null, school: null, error: 'Firebase is not connected.' })
     if (!user) return setState({ loading: false, user: null, profile: null, school: null, error: '' })
     try {
       const { profile, school } = await svc.loadProfile(user.uid)
@@ -21,7 +26,7 @@ export function AuthProvider({ children }) {
   }, [])
 
   useEffect(() => {
-    if (!isFirebaseConfigured) return undefined
+    if (notConfigured) return undefined
     return onAuthStateChanged(auth, (user) => {
       if (registering.current) return // профиль ещё записывается
       setState((s) => ({ ...s, loading: true }))

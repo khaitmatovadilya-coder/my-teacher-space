@@ -25,8 +25,15 @@ export let db = null
 export let storage = null
 
 if (isFirebaseConfigured) {
-  app = initializeApp(firebaseConfig)
-  auth = getAuth(app)
-  db = getFirestore(app)
-  storage = getStorage(app)
+  try {
+    app = initializeApp(firebaseConfig)
+    auth = getAuth(app)
+    db = getFirestore(app)
+    // Если VITE_FIREBASE_STORAGE_BUCKET не задан или пуст — Firebase SDK падает с неясной ошибкой.
+    // В этом случае просто не подключаем Storage: Firestore и Auth продолжают работать.
+    if (firebaseConfig.storageBucket) storage = getStorage(app)
+  } catch (err) {
+    console.error('Firebase init failed:', err?.message || err)
+    app = null; auth = null; db = null; storage = null
+  }
 }

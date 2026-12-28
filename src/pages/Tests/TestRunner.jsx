@@ -7,7 +7,7 @@ import { useAuth } from '../../contexts/AuthContext.jsx'
 import { fullName } from '../../utils/format.js'
 import { LABELS } from '../../utils/labels.js'
 import { shuffle } from '../../utils/grading.js'
-import { Question, isAnswered } from './QuestionInput.jsx'
+import { Question, Extras, isAnswered } from './QuestionInput.jsx'
 import { createAttempt, saveAnswers, submitAttempt } from '../../services/tests/testService.js'
 import { explainError } from '../../services/auth/authService.js'
 
@@ -32,10 +32,12 @@ export default function TestRunner() {
   const [busy, setBusy] = useState(false)
   const [leaves, setLeaves] = useState(0)
   const [leaveWarn, setLeaveWarn] = useState(false)
+  const [closed, setClosed] = useState(false)
   const timer = useRef(null)
   const away = useRef(false)
   const test = tests.data.find((t) => t.id === testId)
   const L = LABELS[test?.uiLanguage] || LABELS.ru
+  const limit = test?.maxLeaves > 0 ? test.maxLeaves : 3 // столько предупреждений даётся до закрытия теста
   const qs = useMemo(() => (attempt && test ? attempt.questionOrder.map((id) => test.questions.find((q) => q.id === id)).filter(Boolean) : []), [attempt, test])
 
   // Безопасное сохранение: сразу в браузер, с задержкой в Firebase. После F5 попытка продолжится.
@@ -71,7 +73,15 @@ export default function TestRunner() {
     document.addEventListener('visibilitychange', vis); window.addEventListener('beforeunload', unload)
     return () => { window.removeEventListener('blur', out); window.removeEventListener('focus', back); document.removeEventListener('visibilitychange', vis); window.removeEventListener('beforeunload', unload) }
   }, [attempt, result])
-  useEffect(() => { if (attempt && !result && test?.maxLeaves > 0 && leaves >= test.maxLeaves) doSubmit() }, [leaves]) // eslint-disable-line
+  useEffect(() => { if (attempt && !result && leaves > limit) { setClosed(true); doSubmit() } }, [leaves]) // eslint-disable-line
+  // кнопка "Назад" в браузере тоже считается выходом
+  useEffect(() => {
+    if (!attempt || result) return undefined
+    window.history.pushState({ test: true }, '', window.location.href)
+    const onPop = () => { window.history.pushState({ test: true }, '', window.location.href); setLeaves((n) => n + 1); setLeaveWarn(true) }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [attempt, result])
 
   useEffect(() => {
     if (!attempt || !test?.timeLimit || result) return undefined
@@ -116,6 +126,7 @@ export default function TestRunner() {
         {test.showResultsImmediately ? (<>
           <div className="stat bg-sage" style={{ marginBottom: 16 }}><div className="stat-val">{result.percent}%</div>
             <div className="stat-label">{result.score} / {result.maxScore} {L.score} · {result.passed ? L.passed : L.failed}{result.pendingReview ? ` (${L.pending})` : ''}</div></div>
+          {closed && <div className="alert error">{L.closed}</div>}
           {leaves > 0 && <p className="muted" style={{ marginBottom: 12 }}>{L.left}: {leaves}</p>}
           {wrong.length > 0 && <h3 className="card-title" style={{ marginBottom: 10 }}>{L.mistakes} ({wrong.length})</h3>}
           <div className="list">{wrong.map((x) => (
@@ -158,6 +169,7 @@ export default function TestRunner() {
       {err && <div className="alert error" style={{ marginTop: 12 }}>{err}</div>}
       <div className="runner-card">
         {q.instruction && <div className="runner-instr">{q.instruction}</div>}
+        <Extras q={q} />
         {q.image && <img className="runner-img" src={q.image} alt="" />}
         {q.type !== 'gaps' && <div className="runner-q">{q.text}</div>}
         <Question key={q.id} q={q} value={answers[q.id]} onChange={(v) => setAnswers((p) => ({ ...p, [q.id]: v }))} L={L} />
@@ -174,9 +186,9 @@ export default function TestRunner() {
           <div className="row" style={{ justifyContent: 'flex-end' }}><Button variant="ghost" onClick={() => setConfirm(false)}>{L.keep}</Button><Button variant="primary" onClick={doSubmit}>{L.submit}</Button></div>
         </Modal>
       )}
-      {leaveWarn && (
+      {leaveWarn && leaves <= limit && (
         <Modal title={L.leaveTitle} onClose={() => setLeaveWarn(false)}>
-          <p className="muted" style={{ marginBottom: 16 }}>{L.leaveText} ({leaves}{test.maxLeaves ? ` / ${test.maxLeaves}` : ''})</p>
+          <p className="muted" style={{ marginBottom: 16 }}>{L.leaveText(leaves, limit)}</p>
           <div className="row" style={{ justifyContent: 'flex-end' }}><Button variant="primary" onClick={() => setLeaveWarn(false)}>{L.ok}</Button></div>
         </Modal>
       )}

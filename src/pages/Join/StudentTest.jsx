@@ -4,7 +4,7 @@ import { onAuthStateChanged, signInAnonymously } from 'firebase/auth'
 import { auth, isFirebaseConfigured } from '../../services/firebase/config.js'
 import { Badge, Button, ProgressBar } from '../../components/ui.jsx'
 import { Modal } from '../../components/Modal.jsx'
-import { Question, isAnswered } from '../Tests/QuestionInput.jsx'
+import { Question, Extras, isAnswered } from '../Tests/QuestionInput.jsx'
 import { LABELS } from '../../utils/labels.js'
 import { loadJoinContext, startAttempt, saveProgress, submitStudent, getKey, gradeWithKey } from '../../services/tests/sessionService.js'
 
@@ -26,6 +26,7 @@ export default function StudentTest() {
   const [idx, setIdx] = useState(0)
   const [leaves, setLeaves] = useState(0)
   const [leaveWarn, setLeaveWarn] = useState(false)
+  const [closed, setClosed] = useState(false)
   const [confirm, setConfirm] = useState(false)
   const [left, setLeft] = useState(null)
   const [result, setResult] = useState(null)
@@ -35,6 +36,8 @@ export default function StudentTest() {
   const latest = useRef({})
   const session = ctx?.session
   const L = LABELS[session?.uiLanguage] || LABELS.ru
+  const enforce = session?.kind !== 'homework' // домашнее задание можно выполнять без запрета выходить
+  const limit = session?.maxLeaves > 0 ? session.maxLeaves : 3 // столько предупреждений даётся до закрытия теста
   const qs = useMemo(() => (attempt && ctx ? attempt.questionOrder.map((id) => ctx.pub.questions.find((q) => q.id === id)).filter(Boolean) : []), [attempt, ctx])
   const answered = qs.filter((q) => isAnswered(answers[q.id])).length
   latest.current = { answers, leaves, idx, answered }
@@ -116,7 +119,7 @@ export default function StudentTest() {
 
   // Защита от выхода
   useEffect(() => {
-    if (stage !== 'run') return undefined
+    if (stage !== 'run' || !enforce) return undefined
     const out = () => { away.current = true }
     const back = () => { if (away.current) { away.current = false; setLeaves((n) => n + 1); setLeaveWarn(true) } }
     const vis = () => (document.hidden ? out() : back())
@@ -125,7 +128,15 @@ export default function StudentTest() {
     document.addEventListener('visibilitychange', vis); window.addEventListener('beforeunload', unload)
     return () => { window.removeEventListener('blur', out); window.removeEventListener('focus', back); document.removeEventListener('visibilitychange', vis); window.removeEventListener('beforeunload', unload) }
   }, [stage])
-  useEffect(() => { if (stage === 'run' && session.maxLeaves > 0 && leaves >= session.maxLeaves) doSubmit() }, [leaves]) // eslint-disable-line
+  useEffect(() => { if (stage === 'run' && enforce && leaves > limit) { setClosed(true); doSubmit() } }, [leaves]) // eslint-disable-line
+  // кнопка "Назад" в браузере тоже считается выходом
+  useEffect(() => {
+    if (stage !== 'run' || !enforce) return undefined
+    window.history.pushState({ test: true }, '', window.location.href)
+    const onPop = () => { window.history.pushState({ test: true }, '', window.location.href); setLeaves((n) => n + 1); setLeaveWarn(true) }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [stage, enforce]) // eslint-disable-line
   useEffect(() => {
     if (stage !== 'run' || !session.timeLimit) return undefined
     const tick = () => { const r = Math.max(0, session.timeLimit * 60 - Math.floor((Date.now() - attempt.startedAtMs) / 1000)); setLeft(r); if (r === 0) doSubmit() }
@@ -144,7 +155,7 @@ export default function StudentTest() {
   )
   if (stage === 'pick') return (
     <Page><div className="runner-card"><h2 className="card-title">{session.testTitle}</h2>
-      <p className="muted" style={{ margin: '6px 0 16px' }}>{session.groupName} · {session.questionCount} {L.question.toLowerCase()}{session.timeLimit ? ` · ${session.timeLimit} min` : ''}</p>
+      <p className="muted" style={{ margin: '6px 0 16px' }}>{session.kind === 'homework' ? (L === LABELS.ru ? 'Домашнее задание' : 'Homework') : session.groupName} · {session.questionCount} {L.question.toLowerCase()}{session.timeLimit ? ` · ${session.timeLimit} min` : ''}{session.deadline ? ` · ${L === LABELS.ru ? 'до' : 'due'} ${session.deadline}` : ''}</p>
       {err && <div className="alert error">{err}</div>}
       <select className="input" value={name} onChange={(e) => setName(e.target.value)} aria-label="Name">
         <option value="">{L === LABELS.ru ? 'Выбери своё имя…' : 'Choose your name…'}</option>{session.roster.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
@@ -157,6 +168,7 @@ export default function StudentTest() {
       <Page><div className="runner"><div className="runner-card">
         <h2 className="card-title" style={{ marginBottom: 14 }}>{session.testTitle}</h2>
         {err && <div className="alert error">{err}</div>}
+        {closed && <div className="alert error">{L.closed}</div>}
         {result && session.showResultsImmediately ? (<>
           <div className="stat bg-sage" style={{ marginBottom: 16 }}><div className="stat-val">{result.percent}%</div>
             <div className="stat-label">{result.score} / {result.maxScore} {L.score} · {result.percent >= session.passingScore ? L.passed : L.failed}{result.pendingReview ? ` (${L.pending})` : ''}</div></div>
@@ -179,6 +191,7 @@ export default function StudentTest() {
       {err && <div className="alert error" style={{ marginTop: 12 }}>{err}</div>}
       <div className="runner-card">
         {q.instruction && <div className="runner-instr">{q.instruction}</div>}
+        <Extras q={q} />
         {q.image && <img className="runner-img" src={q.image} alt="" />}
         {q.type !== 'gaps' && <div className="runner-q">{q.text}</div>}
         <Question key={q.id} q={q} value={answers[q.id]} onChange={(v) => setAnswers((p) => ({ ...p, [q.id]: v }))} L={L} />
@@ -188,7 +201,7 @@ export default function StudentTest() {
       <div style={{ textAlign: 'center' }}><Button onClick={() => setConfirm(true)} disabled={busy}>{L.finish}</Button></div>
       {confirm && <Modal title={L.confirmTitle} onClose={() => setConfirm(false)}><p className="muted" style={{ marginBottom: 16 }}>{L.confirmText(answered, qs.length)}</p>
         <div className="row" style={{ justifyContent: 'flex-end' }}><Button variant="ghost" onClick={() => setConfirm(false)}>{L.keep}</Button><Button variant="primary" onClick={doSubmit}>{L.submit}</Button></div></Modal>}
-      {leaveWarn && <Modal title={L.leaveTitle} onClose={() => setLeaveWarn(false)}><p className="muted" style={{ marginBottom: 16 }}>{L.leaveText} ({leaves}{session.maxLeaves ? ` / ${session.maxLeaves}` : ''})</p>
+      {leaveWarn && enforce && leaves <= limit && <Modal title={L.leaveTitle} onClose={() => setLeaveWarn(false)}><p className="muted" style={{ marginBottom: 16 }}>{L.leaveText(leaves, limit)}</p>
         <div className="row" style={{ justifyContent: 'flex-end' }}><Button variant="primary" onClick={() => setLeaveWarn(false)}>{L.ok}</Button></div></Modal>}
     </div></Page>
   )

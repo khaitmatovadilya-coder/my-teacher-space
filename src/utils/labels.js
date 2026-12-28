@@ -1,11 +1,11 @@
 // Подписи на экране прохождения теста (язык выбирается в настройках теста).
 export const LABELS = {
-  ru: { question: 'Вопрос', of: 'из', back: 'Назад', next: 'Дальше', finish: 'Завершить тест', type: 'Впиши ответ', choose: 'Выбери…', t: 'Верно', f: 'Неверно',
+  ru: { multiHint: 'Выбери все правильные ответы.', orderHint: 'Нажимай на слова по порядку. Нажми на слово в ответе, чтобы убрать его.', clear: 'Очистить', essay: 'Напиши свой ответ здесь…', question: 'Вопрос', of: 'из', back: 'Назад', next: 'Дальше', finish: 'Завершить тест', type: 'Впиши ответ', choose: 'Выбери…', t: 'Верно', f: 'Неверно',
     confirmTitle: 'Завершить тест?', keep: 'Продолжить тест', submit: 'Завершить', confirmText: (a, n) => `Отвечено ${a} из ${n}.${a < n ? ' Вопросы без ответа считаются неверными.' : ''} После отправки изменить ответы нельзя.`,
-    leaveTitle: 'Вы вышли из теста', leaveText: 'Выходить из теста нельзя. Это записано, и учитель увидит.', ok: 'Понятно', score: 'баллов', passed: 'Зачёт', failed: 'Не зачтено',
+    leaveTitle: 'Вы вышли из теста', leaveText: (n, l) => `Предупреждение ${n} из ${l}. Выходить из теста нельзя. После ${l} предупреждений следующий выход закроет тест, а ответы будут отправлены.`, closed: 'Тест закрыт: ты выходил из него слишком много раз. Твои ответы отправлены.', ok: 'Понятно', score: 'баллов', passed: 'Зачёт', failed: 'Не зачтено',
     pending: 'часть ответов проверит учитель', mistakes: 'Ошибки', yours: 'Твой ответ', correct: 'Правильно', hidden: 'Ответы отправлены. Результат покажет учитель.', done: 'Готово', left: 'Выходов из теста' },
-  en: { question: 'Question', of: 'of', back: 'Back', next: 'Next', finish: 'Finish test', type: 'Type your answer', choose: 'Choose…', t: 'True', f: 'False',
+  en: { multiHint: 'Select all correct answers.', orderHint: 'Tap the words in the right order. Tap a word in your answer to remove it.', clear: 'Clear', essay: 'Write your answer here…', question: 'Question', of: 'of', back: 'Back', next: 'Next', finish: 'Finish test', type: 'Type your answer', choose: 'Choose…', t: 'True', f: 'False',
     confirmTitle: 'Finish the test?', keep: 'Keep working', submit: 'Finish', confirmText: (a, n) => `${a} of ${n} answered.${a < n ? ' Unanswered questions count as wrong.' : ''} You cannot change answers after submitting.`,
-    leaveTitle: 'You left the test', leaveText: 'Leaving the test is not allowed. This was recorded and your teacher will see it.', ok: 'OK', score: 'points', passed: 'Passed', failed: 'Not passed',
+    leaveTitle: 'You left the test', leaveText: (n, l) => `Warning ${n} of ${l}. Leaving the test is not allowed. After ${l} warnings the next exit closes the test and your answers are submitted.`, closed: 'The test was closed because you left it too many times. Your answers were submitted.', ok: 'OK', score: 'points', passed: 'Passed', failed: 'Not passed',
     pending: 'some answers await teacher review', mistakes: 'Mistakes', yours: 'Your answer', correct: 'Correct', hidden: 'Answers submitted. Your teacher will show the result.', done: 'Done', left: 'Times left the test' },
 }

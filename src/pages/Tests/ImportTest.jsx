@@ -39,7 +39,7 @@ export default function ImportTest() {
     } catch (e) { setErr(e.message || String(e)) }
   }
   const warns = draft ? draft.questions.filter((q) => q.warn) : []
-  const answerOf = (q) => ({ gaps: () => q.gapAnswers.join(' | '), matching: () => q.pairs.map((p) => `${p.left} → ${p.right}`).join('; '), mcq: () => q.options[q.correctIndex], tf: () => (q.correct === 'true' ? 'True' : 'False') }[q.type]?.() || (q.acceptedAnswers || []).join(' / ') || '—')
+  const answerOf = (q) => ({ gaps: () => q.gapAnswers.join(' | '), matching: () => q.pairs.map((p) => `${p.left} → ${p.right}`).join('; '), mcq: () => q.options[q.correctIndex], multi: () => q.correctIndexes.map((i) => q.options[i]).join(' | '), order: () => q.items.join(' → '), dropdown: () => q.gaps.map((g) => g.correct).join(' | '), bank: () => q.gapAnswers.join(' | '), essay: () => '(checked by teacher)', tf: () => (q.correct === 'true' ? 'True' : 'False') }[q.type]?.() || (q.acceptedAnswers || []).join(' / ') || '—')
 
   return (
     <>

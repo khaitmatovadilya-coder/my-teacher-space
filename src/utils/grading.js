@@ -19,34 +19,54 @@ function alts(key) {
 export const GAP = '___'
 export const gapCount = (text) => (String(text).match(/___/g) || []).length
 
+const blank = (a) => a === null || a === undefined || a === '' || (Array.isArray(a) && !a.some((x) => x !== '' && x !== null && x !== undefined))
+const arr = (a) => (Array.isArray(a) ? a : [])
+
 export function describeAnswer(q, a) {
-  if (a === null || a === undefined || a === '') return '(no answer)'
+  if (blank(a)) return '(no answer)'
   if (q.type === 'mcq') return q.options[Number(a)] ?? '(no answer)'
+  if (q.type === 'multi') return arr(a).map((i) => q.options[Number(i)]).filter(Boolean).join(' | ')
   if (q.type === 'tf') return a === 'true' ? 'True' : 'False'
-  if (q.type === 'gaps') return (a || []).map((x) => x || '—').join(' | ')
-  if (q.type === 'matching') return q.pairs.map((p, i) => `${p.left} → ${(a || [])[i] || '—'}`).join('; ')
+  if (q.type === 'gaps' || q.type === 'dropdown' || q.type === 'bank') return arr(a).map((x) => x || '—').join(' | ')
+  if (q.type === 'order') return arr(a).join(' → ')
+  if (q.type === 'matching') return q.pairs.map((p, i) => `${p.left} → ${arr(a)[i] || '—'}`).join('; ')
   return String(a)
 }
 export function describeCorrect(q) {
   if (q.type === 'mcq') return q.options[q.correctIndex]
+  if (q.type === 'multi') return q.correctIndexes.map((i) => q.options[i]).join(' | ')
   if (q.type === 'tf') return q.correct === 'true' ? 'True' : 'False'
   if (q.type === 'short') return q.acceptedAnswers?.length ? q.acceptedAnswers.join(' / ') : '(checked by teacher)'
-  if (q.type === 'gaps') return q.gapAnswers.join(' | ')
+  if (q.type === 'essay') return '(checked by teacher)'
+  if (q.type === 'gaps' || q.type === 'bank') return q.gapAnswers.join(' | ')
+  if (q.type === 'dropdown') return q.gaps.map((g) => g.correct).join(' | ')
+  if (q.type === 'order') return q.items.join(' → ')
   return q.pairs.map((p) => `${p.left} → ${p.right}`).join('; ')
 }
 
+const frac = (max, right, total) => ({ earned: Math.round(((max * right) / Math.max(total, 1)) * 100) / 100, max, correct: right === total })
+
 export function gradeQuestion(q, a) {
   const max = Number(q.points) > 0 ? Number(q.points) : 1
-  if (q.type === 'mcq') { const ok = a !== null && a !== undefined && a !== '' && Number(a) === q.correctIndex; return { earned: ok ? max : 0, max, correct: ok } }
+  if (q.type === 'mcq') { const ok = !blank(a) && Number(a) === q.correctIndex; return { earned: ok ? max : 0, max, correct: ok } }
   if (q.type === 'tf') { const ok = a === q.correct; return { earned: ok ? max : 0, max, correct: ok } }
+  if (q.type === 'essay') return blank(a) ? { earned: 0, max, correct: false } : { earned: 0, max, correct: null, needsReview: true }
   if (q.type === 'short') {
-    if (!q.acceptedAnswers?.length) return { earned: 0, max, correct: null, needsReview: true }
+    if (!q.acceptedAnswers?.length) return blank(a) ? { earned: 0, max, correct: false } : { earned: 0, max, correct: null, needsReview: true }
     const ok = q.acceptedAnswers.some((x) => alts(x).includes(norm(a)))
     return { earned: ok ? max : 0, max, correct: ok }
   }
-  const list = q.type === 'gaps' ? q.gapAnswers : q.pairs
-  const right = list.filter((item, i) => (q.type === 'gaps' ? alts(item).includes(norm((a || [])[i])) && norm((a || [])[i]) !== '' : (a || [])[i] === item.right)).length
-  return { earned: Math.round((max * right / list.length) * 100) / 100, max, correct: right === list.length }
+  if (q.type === 'multi') {
+    const chosen = arr(a).map(Number)
+    const hits = chosen.filter((i) => q.correctIndexes.includes(i)).length
+    const wrongs = chosen.length - hits
+    const score = Math.max(0, hits - wrongs)
+    return { earned: Math.round(((max * score) / q.correctIndexes.length) * 100) / 100, max, correct: hits === q.correctIndexes.length && wrongs === 0 }
+  }
+  if (q.type === 'order') return frac(max, q.items.filter((it, i) => norm(arr(a)[i]) === norm(it) && norm(it) !== '').length, q.items.length)
+  if (q.type === 'dropdown') return frac(max, q.gaps.filter((g, i) => norm(arr(a)[i]) === norm(g.correct) && norm(g.correct) !== '').length, q.gaps.length)
+  if (q.type === 'gaps' || q.type === 'bank') return frac(max, q.gapAnswers.filter((item, i) => alts(item).includes(norm(arr(a)[i])) && norm(arr(a)[i]) !== '').length, q.gapAnswers.length)
+  return frac(max, q.pairs.filter((p, i) => arr(a)[i] === p.right).length, q.pairs.length)
 }
 
 export function summarize(perQuestion, passingScore) {

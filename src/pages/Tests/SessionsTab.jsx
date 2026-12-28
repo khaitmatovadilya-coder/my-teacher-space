@@ -16,7 +16,7 @@ export default function SessionsTab({ sessions, notify }) {
       {rows.length === 0 ? <Empty>No sessions yet. Press “Start session” on a test to let a group take it on their own devices.</Empty> : (
         <div className="list">{rows.map((s) => (
           <div key={s.id} className="row" style={{ flexWrap: 'wrap' }}>
-            <div className="grow"><div className="row-title">{s.testTitle}</div><div className="row-sub">{s.groupName} · code <b>{s.id}</b></div></div>
+            <div className="grow"><div className="row-title">{s.testTitle}</div><div className="row-sub">{s.kind === 'homework' ? 'Homework · ' : ''}{s.groupName} · code <b>{s.id}</b></div></div>
             <Badge tone={s.status === 'open' ? 'sage' : 'cream'}>{s.status === 'open' ? 'Open' : 'Closed'}</Badge>
             <div className="actions">
               <Button className="sm" variant="primary" onClick={() => navigate(`/tests/sessions/${s.id}`)}>Monitor</Button>

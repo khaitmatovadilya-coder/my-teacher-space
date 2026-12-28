@@ -15,21 +15,26 @@ export function newCode() {
 export const joinUrl = (code) => `${window.location.href.split('#')[0]}#/join/${code}`
 
 export function publicQuestion(q) {
-  const base = { id: q.id, type: q.type, text: q.text, instruction: q.instruction || '', ...(q.image ? { image: q.image } : {}) }
-  if (q.type === 'mcq') return { ...base, options: q.options }
+  const base = { id: q.id, type: q.type, text: q.text, instruction: q.instruction || '', ...(q.image ? { image: q.image } : {}), ...(q.passage ? { passage: q.passage } : {}), ...(q.audioUrl ? { audioUrl: q.audioUrl } : {}) }
+  if (q.type === 'mcq' || q.type === 'multi') return { ...base, options: q.options }
   if (q.type === 'matching') return { ...base, pairs: q.pairs.map((p) => ({ left: p.left })), rights: shuffle(q.pairs.map((p) => p.right)) }
-  return base // gaps/short/tf: ответы не передаются
+  if (q.type === 'order') return { ...base, pool: shuffle(q.items) }
+  if (q.type === 'dropdown') return { ...base, gaps: q.gaps.map((g) => ({ options: g.options })) }
+  if (q.type === 'bank') return { ...base, bank: shuffle(q.bank) }
+  return base // gaps/short/essay/tf: ответы не передаются
 }
 
-export async function createSession(schoolId, test, group, students) {
+export async function createSession(schoolId, test, group, students, opts = {}) {
   const code = newCode()
-  const roster = students.filter((s) => s.status === 'active' && s.groupId === group.id).map((s) => ({ id: s.id, name: fullName(s) }))
+  const hw = opts.kind === 'homework'
+  const roster = students.filter((s) => s.status === 'active' && s.groupId === group.id && (!opts.studentId || s.id === opts.studentId)).map((s) => ({ id: s.id, name: fullName(s) }))
   const batch = writeBatch(db)
   batch.set(doc(db, 'testSessions', code), {
     code, schoolId, testId: test.id, testTitle: test.title, topic: test.topic || '', groupId: group.id, groupName: group.name,
     status: 'open', roster, rosterIds: roster.map((r) => r.id), questionCount: test.questions.length,
-    timeLimit: test.timeLimit || 0, uiLanguage: test.uiLanguage || 'ru', maxLeaves: test.maxLeaves || 0, randomOrder: Boolean(test.randomOrder),
-    passingScore: test.passingScore, showCorrect: test.showCorrect !== false, showResultsImmediately: test.showResultsImmediately !== false,
+    timeLimit: hw ? 0 : test.timeLimit || 0, uiLanguage: test.uiLanguage || 'ru', maxLeaves: hw ? 0 : test.maxLeaves || 3, randomOrder: Boolean(test.randomOrder),
+    ...(hw ? { kind: 'homework', homeworkId: opts.homeworkId, hwPass: opts.hwPass || 70, deadline: opts.deadline || '' } : {}),
+    passingScore: hw ? opts.hwPass || 70 : test.passingScore, showCorrect: test.showCorrect !== false, showResultsImmediately: hw ? true : test.showResultsImmediately !== false,
     createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
   })
   batch.set(doc(db, 'testPublic', code), { schoolId, questions: test.questions.map(publicQuestion), createdAt: serverTimestamp() })
@@ -66,6 +71,13 @@ export async function syncResults({ schoolId, attempts, results, sessions }) {
         studentId: a.studentId, groupId: a.groupId || '', ...graded, leaveCount: a.leaveCount || 0, submittedAtMs: a.submittedAtMs || Date.now(),
         createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
       })
+      // Домашнее задание, выполненное онлайн: статус в трекере ставится автоматически по результату
+      if (sess.kind === 'homework' && sess.homeworkId) {
+        const status = graded.pendingReview ? 'not_checked' : graded.percent >= (sess.hwPass || 70) ? 'completed' : 'partial'
+        await setDoc(doc(db, 'homeworkStatus', `${sess.homeworkId}_${a.studentId}`), {
+          schoolId, homeworkId: sess.homeworkId, studentId: a.studentId, groupId: a.groupId || '', status, source: 'online', score: graded.percent, updatedAt: serverTimestamp(),
+        }, { merge: true })
+      }
     } catch (e) { inFlight.delete(a.id); console.error('Result sync failed', e) }
   }
 }

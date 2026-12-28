@@ -88,3 +88,15 @@ a.btn { text-decoration: none; }
 .board-body.show .badge { font-size: clamp(14px, 1.8vw, 22px); padding: 6px 16px; }
 .board-body.show .board-head { display: none; }
 @media (max-width: 800px) { .board-row { grid-template-columns: 1fr 1fr; } .board-head { display: none; } }
+
+/* Новые типы заданий */
+.runner-passage { background: var(--cream); border-radius: 14px; padding: 14px 16px; margin: 0 0 14px; white-space: pre-wrap; line-height: 1.6; max-height: 260px; overflow-y: auto; }
+.runner-audio { width: 100%; margin: 0 0 14px; }
+.order-line { min-height: 52px; border: 2px dashed var(--line); border-radius: 14px; padding: 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+/* Трекер домашних заданий */
+.tracker th:first-child, .tracker td:first-child { position: sticky; left: 0; background: var(--white); z-index: 1; min-width: 150px; }
+.tr-cell { width: 54px; height: 44px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--bg); cursor: pointer; font-weight: 800; font-size: 18px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+.tr-cell:hover { filter: brightness(.96); }
+.tr-score { font-size: 10px; font-weight: 700; color: var(--text-2); margin-top: 2px; }
+.tr-cell.bg-sage { background: var(--sage); } .tr-cell.bg-lav { background: var(--lavender); } .tr-cell.bg-blush { background: var(--blush); }

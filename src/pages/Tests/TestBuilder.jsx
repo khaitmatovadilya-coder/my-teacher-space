@@ -8,7 +8,7 @@ import { LEVELS, fullName } from '../../utils/format.js'
 import { createTest, updateTest } from '../../services/tests/testService.js'
 import { explainError } from '../../services/auth/authService.js'
 
-const DEFAULTS = { title: '', description: '', level: 'A1', topic: '', timeLimit: 0, maxAttempts: 1, randomOrder: false, showCorrect: true, showResultsImmediately: true, passingScore: 60, questions: [], assignedGroupIds: [], assignedStudentIds: [], uiLanguage: 'ru', maxLeaves: 0 }
+const DEFAULTS = { title: '', description: '', level: 'A1', topic: '', timeLimit: 0, maxAttempts: 1, randomOrder: false, showCorrect: true, showResultsImmediately: true, passingScore: 60, questions: [], assignedGroupIds: [], assignedStudentIds: [], uiLanguage: 'ru', maxLeaves: 3 }
 
 export default function TestBuilder() {
   const { id } = useParams()
@@ -48,7 +48,7 @@ function Builder({ initial, id, groups, students, schoolId, navigate }) {
     if (Object.keys(found).length || Object.keys(qe).length) return
     setBusy(true); setErr('')
     try {
-      const data = { ...t, questions: t.questions.map(({ warn: _w, ...q }) => q), maxLeaves: Number(t.maxLeaves) || 0, title: t.title.trim(), timeLimit: Number(t.timeLimit) || 0, maxAttempts: Number(t.maxAttempts) || 0, passingScore: pass }
+      const data = { ...t, questions: t.questions.map(({ warn: _w, ...q }) => q), maxLeaves: Math.min(10, Math.max(1, Number(t.maxLeaves) || 3)), title: t.title.trim(), timeLimit: Number(t.timeLimit) || 0, maxAttempts: Number(t.maxAttempts) || 0, passingScore: pass }
       if (id) await updateTest(id, data); else await createTest(schoolId, data)
       navigate('/tests')
     } catch (ex) { setErr(explainError(ex)); setBusy(false) }
@@ -69,7 +69,7 @@ function Builder({ initial, id, groups, students, schoolId, navigate }) {
             <Field label="Time limit, minutes (0 = none)"><input className="input" type="number" min="0" value={t.timeLimit} onChange={set('timeLimit')} /></Field>
             <Field label="Number of attempts (0 = unlimited)"><input className="input" type="number" min="0" value={t.maxAttempts} onChange={set('maxAttempts')} /></Field>
             <Field label="Test screen language"><select className="input" value={t.uiLanguage} onChange={set('uiLanguage')}><option value="ru">Русский</option><option value="en">English</option></select></Field>
-            <Field label="Auto-submit after leaving the test N times (0 = off)"><input className="input" type="number" min="0" value={t.maxLeaves} onChange={set('maxLeaves')} /></Field>
+            <Field label="Warnings before the test closes (student leaves the test)"><input className="input" type="number" min="1" max="10" value={t.maxLeaves || 3} onChange={set('maxLeaves')} /></Field>
             <Field label="Passing score, %" error={errors.passingScore}><input className="input" type="number" min="0" max="100" value={t.passingScore} onChange={set('passingScore')} /></Field>
           </div>
           <div className="chips" style={{ marginTop: 6 }}>

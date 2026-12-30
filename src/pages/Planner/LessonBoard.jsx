@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Avatar, Badge, Button, Empty } from '../../components/ui.jsx'
 import { fullName, fmtDate, HW_STATUS, statusKey } from '../../utils/format.js'
 import { BASE_REWARD, BONUS_STEPS, ATT_LABEL, ATT_TONE, money } from '../../utils/rewards.js'
-import { setReward, awardBaseToAll, setAttendanceMark } from '../../services/rewards/rewardService.js'
+import { setReward, awardBaseToAll, setAttendanceMark, clearLessonRewards } from '../../services/rewards/rewardService.js'
 import { saveStatus } from '../../services/homework/homeworkService.js'
 import { explainError } from '../../services/auth/authService.js'
 
@@ -11,6 +11,7 @@ import { explainError } from '../../services/auth/authService.js'
 export default function LessonBoard({ schoolId, lesson, group, students, attendance, homework, statuses, rewards, onClose }) {
   const [edit, setEdit] = useState(true)
   const [err, setErr] = useState('')
+  const [sure, setSure] = useState(false)
   const ref = useRef(null)
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && onClose()
@@ -43,6 +44,7 @@ export default function LessonBoard({ schoolId, lesson, group, students, attenda
         <b className="grow">{group?.name} · {lesson.coveredTopic || lesson.topic} · {fmtDate(lesson.date)}</b>
         <Button className="sm" variant={edit ? 'primary' : 'ghost'} onClick={() => setEdit(!edit)}>{edit ? 'Switch to Show mode' : 'Switch to Edit mode'}</Button>
         {edit && <Button className="sm" variant="ghost" onClick={giveAll}>Give {money(BASE_REWARD)} to everyone present</Button>}
+        {edit && <Button className="sm" variant={sure ? 'primary' : 'ghost'} onClick={() => { if (!sure) { setSure(true); setTimeout(() => setSure(false), 4000); return } setSure(false); run(() => clearLessonRewards({ lesson, studentIds: rows.filter((r) => r.rw).map((r) => r.s.id) })) }}>{sure ? 'Click again to reset dollars' : 'Reset dollars'}</Button>}
         <Button className="sm" variant="ghost" onClick={fullscreen}>Full screen</Button>
         <Button className="sm" variant="primary" onClick={onClose}>Close</Button>
       </div>

@@ -21,3 +21,10 @@ export async function awardBaseToAll({ schoolId, lesson, items }) {
 // Отметка посещаемости прямо с доски (та же запись, что создаёт "Complete lesson")
 export const setAttendanceMark = ({ schoolId, lesson, studentId, status }) =>
   setDoc(doc(db, 'attendance', `${lesson.id}_${studentId}`), { schoolId, lessonId: lesson.id, studentId, groupId: lesson.groupId, date: lesson.date, status, updatedAt: serverTimestamp() })
+
+// Обнулить доллары урока: удаляет записи только у тех, у кого они есть
+export async function clearLessonRewards({ lesson, studentIds }) {
+  const batch = writeBatch(db)
+  studentIds.forEach((id) => batch.delete(doc(db, 'rewards', rewardId(lesson.id, id))))
+  await batch.commit()
+}

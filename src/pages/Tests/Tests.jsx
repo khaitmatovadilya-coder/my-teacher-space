@@ -67,7 +67,7 @@ export default function Tests() {
                 <Button className="sm" variant="ghost" onClick={() => setDeleting(t)}>Delete</Button></div>
             </Card>))}</div>)
       ) : tab === 'sessions' ? <SessionsTab sessions={sessions.data} notify={notify} />
-        : tab === 'results' ? <ResultsTab results={results.data} tests={tests.data} students={students.data} groups={groups.data} />
+        : tab === 'results' ? <ResultsTab results={results.data} tests={tests.data} students={students.data} groups={groups.data} schoolId={profile.schoolId} />
         : tab === 'review' ? <ReviewTab results={results.data} tests={tests.data} students={students.data} notify={notify} />
         : <AnalyticsTab results={results.data} tests={tests.data} students={students.data} groups={groups.data} />}
       {starting && (

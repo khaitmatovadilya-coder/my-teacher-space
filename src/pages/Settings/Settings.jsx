@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Card } from '../../components/ui.jsx'
+import DataCleanup from './DataCleanup.jsx'
 import { useAuth } from '../../contexts/AuthContext.jsx'
 import { saveTeacherSettings, explainError } from '../../services/auth/authService.js'
 
@@ -47,6 +48,7 @@ export default function Settings() {
           </div>
         </Card>
       </div>
+      <div style={{ marginTop: 20 }}><DataCleanup /></div>
     </>
   )
 }

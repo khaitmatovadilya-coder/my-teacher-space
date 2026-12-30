@@ -148,14 +148,14 @@ service cloud.firestore {
       allow delete: if isTeacher(resource.data.schoolId);
     }
 
-    // Результаты: создаются один раз, удалять нельзя, менять можно только поля ручной проверки
+    // Результаты: создаются один раз, менять можно только поля ручной проверки; удалить (очистить историю) может только учитель
     match /testResults/{resultId} {
       allow read: if isTeacher(resource.data.schoolId);
       allow create: if isTeacher(request.resource.data.schoolId);
       allow update: if isTeacher(resource.data.schoolId)
         && request.resource.data.diff(resource.data).affectedKeys()
              .hasOnly(['perQuestion', 'score', 'maxScore', 'percent', 'passed', 'pendingReview', 'updatedAt']);
-      allow delete: if false;
+      allow delete: if isTeacher(resource.data.schoolId);
     }
 
     // Игры и активности: читает школа, меняет только учитель
